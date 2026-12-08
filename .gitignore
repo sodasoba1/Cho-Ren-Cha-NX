@@ -1,0 +1,11 @@
+build*/
+x68test
+chorensha
+*.o
+*.nro
+*.nacp
+*.ppm
+*.wav
+# original game files are never committed
+CRS68K/
+data/

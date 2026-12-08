@@ -1,0 +1,29 @@
+name: build-switch
+
+on:
+  workflow_dispatch:
+
+jobs:
+  nro:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install portlibs
+        # The devkitpro/devkita64 image already ships these (last green run: all "up to date -- skipping"), so only go to
+        # pkg.devkitpro.org when one is missing; its package-list sync has failed with HTTP 403 and blocked builds.
+        # switch-mesa is pinned to the devkitPro fork used so far (20.1.0-5, reports "Mesa 20.1.0-rc3"): fail instead of building with another.
+        run: |
+          PKGS="switch-sdl2 switch-mesa switch-libdrm_nouveau"
+          dkp-pacman -Q $PKGS || dkp-pacman -Sy --needed --noconfirm $PKGS
+          dkp-pacman -Q $PKGS
+          test "$(dkp-pacman -Q switch-mesa | cut -d' ' -f2)" = "20.1.0-5" || { echo "switch-mesa is not 20.1.0-5"; exit 1; }
+          command -v cmake >/dev/null || (apt-get update && apt-get install -y cmake)
+      - name: Configure
+        run: cmake -S . -B build-nx -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake
+      - name: Build
+        run: cmake --build build-nx --target chorensha_nro -j2
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chorensha-nro
+          path: build-nx/chorensha.nro
