@@ -22,14 +22,6 @@ jobs:
           dkp-pacman -Q $PKGS
           test "$(dkp-pacman -Q switch-mesa | cut -d' ' -f2)" = "20.1.0-5" || { echo "switch-mesa is not 20.1.0-5"; exit 1; }
           command -v cmake >/dev/null || (apt-get update && apt-get install -y cmake)
-      - name: Generate Musashi opcode tables
-        # m68kops.c/.h are not in the repo; build m68kmake with the host compiler and generate them.
-        run: |
-          command -v cc >/dev/null || (apt-get update && apt-get install -y gcc libc6-dev)
-          cd third_party/musashi
-          cc -O1 -o m68kmake m68kmake.c
-          ./m68kmake
-          test -f m68kops.c && test -f m68kops.h
       - name: Configure
         # On a tag push the homebrew-menu version is the tag name without a leading "v"; otherwise the CMake default.
         env:
