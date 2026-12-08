@@ -2,6 +2,9 @@ name: build-switch
 
 on:
   workflow_dispatch:
+  push:
+    tags:
+      - '*'
 
 jobs:
   nro:
@@ -20,10 +23,33 @@ jobs:
           test "$(dkp-pacman -Q switch-mesa | cut -d' ' -f2)" = "20.1.0-5" || { echo "switch-mesa is not 20.1.0-5"; exit 1; }
           command -v cmake >/dev/null || (apt-get update && apt-get install -y cmake)
       - name: Configure
-        run: cmake -S . -B build-nx -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake
+        # On a tag push the homebrew-menu version is the tag name without a leading "v"; otherwise the CMake default.
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          VER_ARG=""
+          if [ "$REF_TYPE" = "tag" ]; then VER_ARG="-DNRO_VERSION=${REF_NAME#v}"; fi
+          cmake -S . -B build-nx -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake $VER_ARG
       - name: Build
         run: cmake --build build-nx --target chorensha_nro -j2
       - uses: actions/upload-artifact@v4
         with:
           name: chorensha-nro
           path: build-nx/chorensha.nro
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: nro
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: chorensha-nro
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" chorensha.nro --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag
